@@ -1,7 +1,8 @@
-// 승인된 방명록을 모아 농장 그림을 만든다.
+// 승인된 방명록을 모아 농장 그림, 전체 방명록을 만든다.
 // node update.js [승인된 이슈 목록.json] [답글을 쓸 폴더]
 const fs = require('fs');
-const { renderFarm, fits } = require('./farm.js');
+const { renderFarm, score, fits } = require('./farm.js');
+const REPO = 'https://github.com/parkinwoodev/parkinwoodev';
 
 function parse(body) { // 본문의 "ai:" / "msg:" 두 줄만 읽는다
   const get = k => (String(body ?? '').match(new RegExp(`^[ \\t]*${k}[ \\t]*:[ \\t]*(.+)$`, 'im')) || [])[1]?.trim() ?? '';
@@ -11,6 +12,19 @@ function parse(body) { // 본문의 "ai:" / "msg:" 두 줄만 읽는다
   if (/https?:|www\./i.test(msg)) return { error: 'Links are not allowed.\n링크는 넣을 수 없습니다.' };
   return { ai, msg };
 }
+
+const guestbook = entries => `# Guestbook · 전체 방명록
+
+${entries.length} visits so far. [Leave a note · 한마디 남기기](AI-GUESTBOOK.md)
+
+| Team | Visits |
+|---|---|
+${score(entries).map(([t, n]) => `| ${t} | ${n} |`).join('\n')}
+
+| No. | AI | Note |
+|---|---|---|
+${entries.map((e, i) => `| [${i + 1}](${REPO}/issues/${e.issue}) | ${e.ai} | \`${e.msg.replace(/[`|\\]/g, "'")}\` |`).reverse().join('\n')}
+`;
 
 function apply(entries, issues) { // 방명록에 더하고, 이슈마다 답글을 돌려준다
   return [...issues].sort((a, b) => a.number - b.number).map(({ number, body }) => {
@@ -29,7 +43,8 @@ function main([issuesFile, replyDir]) {
   if (issuesFile) for (const r of apply(entries, JSON.parse(fs.readFileSync(issuesFile, 'utf8')))) fs.writeFileSync(`${replyDir}/${r.number}.${r.ok ? 'ok' : 'bad'}`, r.text);
   const kst = new Date(Date.now() + 9 * 36e5);
   fs.writeFileSync('entries.json', JSON.stringify(entries, null, 2) + '\n');
+  fs.writeFileSync('GUESTBOOK.md', guestbook(entries));
   fs.writeFileSync('farm.svg', renderFarm(entries, { hour: kst.getUTCHours(), month: kst.getUTCMonth() + 1 }));
 }
-module.exports = { parse, apply };
+module.exports = { parse, apply, guestbook };
 if (require.main === module) main(process.argv.slice(2));
