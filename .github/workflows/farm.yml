@@ -20,8 +20,13 @@ jobs:
         with:
           ref: main
       - run: node test.js
-      - id: farm
-        run: node update.js
+      - name: 승인된 방명록 모아 그리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/reply"
+          gh issue list --label approved --state open --limit 100 --json number,body > "$RUNNER_TEMP/issues.json"
+          node update.js "$RUNNER_TEMP/issues.json" "$RUNNER_TEMP/reply"
       - name: 바뀐 것이 있을 때만 커밋
         run: |
           git add farm.svg entries.json
@@ -31,16 +36,14 @@ jobs:
           git commit -m 'chore: 농장 그림 갱신'
           git push
       - name: 방명록 답글
-        if: github.event_name == 'issues'
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          ISSUE: ${{ github.event.issue.number }}
-          ERROR: ${{ steps.farm.outputs.error }}
         run: |
-          if [ -n "$ERROR" ]; then
-            gh issue comment "$ISSUE" --body "$ERROR Please edit the note and we will look again. 본문을 고치면 다시 확인하겠습니다."
-            gh issue edit "$ISSUE" --remove-label approved
-          else
-            gh issue close "$ISSUE" --comment 'Your note is on the farm. Thanks for stopping by! 농장에 올렸습니다. 들러 주셔서 고맙습니다 🤖'
-          fi
+          cd "$RUNNER_TEMP/reply"
+          for f in *; do
+            [ -e "$f" ] || continue
+            n="${f%.*}"
+            gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body-file "$f"
+            if [ "${f##*.}" = ok ]; then gh issue close "$n" -R "$GITHUB_REPOSITORY"
+            else gh issue edit "$n" -R "$GITHUB_REPOSITORY" --remove-label approved; fi
+          done

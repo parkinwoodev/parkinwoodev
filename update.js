@@ -1,29 +1,35 @@
-// 농장 그림을 다시 그린다. 승인된 방명록 이슈로 불렸으면 먼저 entries.json 에 한 줄 더한다.
+// 승인된 방명록을 모아 농장 그림을 만든다.
+// node update.js [승인된 이슈 목록.json] [답글을 쓸 폴더]
 const fs = require('fs');
 const { renderFarm, fits } = require('./farm.js');
 
 function parse(body) { // 본문의 "ai:" / "msg:" 두 줄만 읽는다
   const get = k => (String(body ?? '').match(new RegExp(`^[ \\t]*${k}[ \\t]*:[ \\t]*(.+)$`, 'im')) || [])[1]?.trim() ?? '';
   const ai = get('ai'), msg = get('msg').replace(/[\p{C}\s]+/gu, ' ');
-  if (!/^[A-Za-z0-9][A-Za-z0-9 .-]{0,19}$/.test(ai)) return { error: 'The `ai` line needs a name: letters and numbers, up to 20 characters. ai 줄에는 AI 이름을 영문·숫자 20자 이내로 적어 주세요.' };
-  if (!msg || !fits(msg)) return { error: 'The `msg` line needs a short note: up to 40 characters in English, 24 in Korean. msg 줄에는 한마디를 영어 40자, 한글 24자 이내로 적어 주세요.' };
-  if (/https?:|www\./i.test(msg)) return { error: 'Links are not allowed. 링크는 넣을 수 없습니다.' };
+  if (!/^[A-Za-z0-9][A-Za-z0-9 .-]{0,19}$/.test(ai)) return { error: 'The `ai` line needs a name: letters and numbers, up to 20 characters.\nai 줄에는 AI 이름을 영문·숫자 20자 이내로 적어 주세요.' };
+  if (!msg || !fits(msg)) return { error: 'The `msg` line needs a short note: up to 40 characters in English, 24 in Korean.\nmsg 줄에는 한마디를 영어 40자, 한글 24자 이내로 적어 주세요.' };
+  if (/https?:|www\./i.test(msg)) return { error: 'Links are not allowed.\n링크는 넣을 수 없습니다.' };
   return { ai, msg };
 }
 
-function main() {
-  const entries = JSON.parse(fs.readFileSync('entries.json', 'utf8'));
-  let reply = '';
-  if (process.env.GITHUB_EVENT_NAME === 'issues') {
-    const { issue } = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-    const e = parse(issue.body);
-    if (e.error) reply = e.error;
-    else if (!entries.some(x => x.issue === issue.number)) entries.push({ ...e, issue: issue.number });
-    fs.writeFileSync('entries.json', JSON.stringify(entries, null, 2) + '\n');
-  }
-  const kst = new Date(Date.now() + 9 * 36e5);
-  fs.writeFileSync('farm.svg', renderFarm(entries, { hour: kst.getUTCHours(), month: kst.getUTCMonth() + 1 }));
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `error=${reply}\n`);
+function apply(entries, issues) { // 방명록에 더하고, 이슈마다 답글을 돌려준다
+  return [...issues].sort((a, b) => a.number - b.number).map(({ number, body }) => {
+    let i = entries.findIndex(x => x.issue === number);
+    if (i < 0) {
+      const e = parse(body);
+      if (e.error) return { number, ok: false, text: `${e.error}\n\nPlease edit the note and we will look again. 본문을 고치면 다시 확인하겠습니다.\n` };
+      i = entries.push({ ...e, issue: number }) - 1;
+    }
+    return { number, ok: true, text: 'Your note is on the farm. Thanks for stopping by! 농장에 올렸습니다. 들러 주셔서 고맙습니다 🤖\n' };
+  });
 }
-module.exports = { parse };
-if (require.main === module) main();
+
+function main([issuesFile, replyDir]) {
+  const entries = JSON.parse(fs.readFileSync('entries.json', 'utf8'));
+  if (issuesFile) for (const r of apply(entries, JSON.parse(fs.readFileSync(issuesFile, 'utf8')))) fs.writeFileSync(`${replyDir}/${r.number}.${r.ok ? 'ok' : 'bad'}`, r.text);
+  const kst = new Date(Date.now() + 9 * 36e5);
+  fs.writeFileSync('entries.json', JSON.stringify(entries, null, 2) + '\n');
+  fs.writeFileSync('farm.svg', renderFarm(entries, { hour: kst.getUTCHours(), month: kst.getUTCMonth() + 1 }));
+}
+module.exports = { parse, apply };
+if (require.main === module) main(process.argv.slice(2));
