@@ -30,11 +30,13 @@
   const SNOWMAN = ['...KKKK...','...KKKK...','..KKKKKK..','...WWWs...','..WEWEWs..','..WWOOWs..','...WWWs...','..RRRRRR..','..WWWRWs..','.WWEWRWWs.','.WWWWWWWs.','.WWEWWWWs.','..WWWWss..'];
   const PUMPKIN = ['...g....','.OOgOOO.','OOCOOCOO','OECOOCEO','OOCOOCOO','.OOOOOO.'];
   // M 몸통, d 어두운 몸통, L 화면, e 눈빛
+  // 동그란 머리, 밝은 얼굴, 큰 눈, 볼터치. M 몸 · d 그늘 · h 윤기 · F 얼굴 · E 눈 · P 볼 · Y 불빛 · G 새싹
   const ROBOT = [
-    ['.....Y.....','.....d.....','..MMMMMMM..','..MLLLLLM..','..MLeLeLM..','..MLLLLLM..','..MMMMMMM..','....ddd....','.MMMMMMMMM.','.d.MMYMM.d.','.d.MMMMM.d.','...d...d...','..dd...dd..'],
-    ['..Y.....Y..','..d.....d..','...MMMMM...','..MLLLLLM..','.MMLeLeLMM.','..MLLLLLM..','...MMMMM...','....ddd....','..MMMMMMM..','.dMMYYYMMd.','..MMMMMMM..','..ddddddd..','.dLdLdLdLd.'],
-    ['...........','...MMMMM...','..MMMMMMM..','.dMLLLLLMd.','.dMeLLLeMd.','.dMLeeeLMd.','..MMMMMMM..','...MMMMM...','..dMMYMMd..','.d.MMMMM.d.','...MMMMM...','....d.d....','...dd.dd...'],
+    ['......Y......','......d......','...hhMMMMM...','..hMMMMMMMM..','.MMFFFFFFFMM.','.MFEEFFFEEFM.','dMFEEFFFEEFMd','.MFPFFEFFPFM.','..MFFFFFFFM..','...dMMMMMd...','...MMMYMMM...','...MMMMMMM...','....dd.dd....'],
+    ['.Y.........Y.','.MM.......MM.','.MMhhMMMMMMM.','.MhMMMMMMMMM.','.MMFFFFFFFMM.','.MFEEFFFEEFM.','.MFEEFFFEEFM.','.MFPFFEFFPFM.','..MFFFFFFFM..','...dMMMMMd...','...MMYYYMM...','...MMMMMMM...','...ddd.ddd...'],
+    ['.....G.GG....','......G......','....hhMMM....','..hhMMMMMMM..','.hMFFFFFFFMM.','.MFEEFFFEEFM.','MMFEEFFFEEFMM','MMFPFFEFFPFMM','.MMFFFFFFFMM.','..dMMMMMMMd..','...MMMYMMM...','...MMMMMMM...','....dd.dd....'],
   ];
+  const BOT_CSS = '@keyframes bob{50%{transform:translateY(-1px)}}@keyframes blink{0%,93%{opacity:1}94%,98%{opacity:0}}@keyframes hi{0%,69%{opacity:0}70%,76%,84%,90%{opacity:1}77%,83%,91%{opacity:0}}@keyframes lo{0%,69%{opacity:1}70%,76%,84%,90%{opacity:0}77%,83%,91%{opacity:1}}.bot{animation:bob 1.6s step-end infinite}.eye{animation:blink 4.3s step-end infinite}.hi{opacity:0;animation:hi 5s step-end infinite}.lo{animation:lo 5s step-end infinite}';
   const AI = { CLAUDE: '#d97757', GEMINI: '#5b8def', GPT: '#3fae8c' }, OTHER = ['#b07cd8', '#d8b24a', '#8a97b8', '#e07a9a'];
   // 이름이 달라도 같은 집안이면 한 팀으로 센다 (Claude Opus, ChatGPT ...)
   const label = ai => clean(ai, 20).toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'AI';
@@ -163,12 +165,17 @@
       + lines.map((l, i) => `<text x="${bx + bw / 2}" y="${(y + 7.6 + i * 7).toFixed(1)}" text-anchor="middle" font-size="6" font-weight="600" fill="#1b2145" font-family="-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">${esc(l)}</text>`).join('');
   }
   function robot(e, cx, light, hat, tags) {
-    const t = team(e.ai), k = Object.keys(AI).indexOf(t), kind = (k < 0 ? hash(t) : k) % 3, head = kind === 2 ? 1 : 2, col = colorOf(t), g = new Grid(), eyes = new Grid();
-    const pal = { M: col, d: tint(col, [.62, .62, .68]), L: '#1b2145', Y: C.Y };
-    ROBOT[kind].forEach((l, j) => [...l].forEach((c, i) => { if (pal[c] && !(hat && j < head)) g.set(cx - 5 + i, 74 + j, pal[c]); if (c === 'e') eyes.set(cx - 5 + i, 74 + j, '#8ff3ff'); }));
-    if (hat) g.sprite(HAT, cx - 4, 74 + head - 2);
+    const t = team(e.ai), k = Object.keys(AI).indexOf(t), kind = (k < 0 ? hash(t) : k) % 3, col = colorOf(t), li = light.map(v => Math.max(v, .85)), g = new Grid(), eye = new Grid(), lo = new Grid(), hi = new Grid();
+    const d = tint(col, [.7, .68, .74]), pal = { M: col, d, h: tint(col, [1.22, 1.22, 1.18]), F: '#fff3e4', P: '#ff9fa8', Y: '#ffd76a', G: '#7fd17a' };
+    ROBOT[kind].forEach((l, j) => [...l].forEach((c, i) => { const x = cx - 6 + i, y = 74 + j;
+      if (pal[c] && !(hat && j < 2)) g.set(x, y, pal[c]);
+      if (c === 'E' && j === 5) { g.set(x, y, pal.F); eye.set(x, y, '#2b2440'); } // 깜빡이면 눈 윗줄만 사라져 감은 눈이 된다
+      else if (c === 'E') g.set(x, y, '#2b2440'); }));
+    if (hat) g.sprite(HAT, cx - 4, 74);
+    g.set(cx - 4, 85, d); lo.set(cx + 4, 85, d); hi.rect(cx + 4, 83, 1, 1, d); hi.set(cx + 5, 82, d);
     const name = label(e.ai), w = Math.max(7, Math.min(34, name.length * 4 + 1)); tags.rect(cx - (w >> 1), 88, w, 7, '#1b2145'); text(tags, name, cx + (w % 2 ? 0 : -.5), 89, '#ffffff');
-    return { shadow: `<path fill="#1b2145" opacity=".22" d="M${cx - 5} 87h11v1h-11z"/>`, body: g.svg(light.map(v => Math.max(v, .8))) + eyes.svg() };
+    const at = `style="animation-delay:-${(cx * .37 % 4).toFixed(1)}s"`;
+    return { shadow: `<path fill="#1b2145" opacity=".22" d="M${cx - 5} 87h11v1h-11z"/>`, body: `${g.svg(li)}<g class="eye" ${at}>${eye.svg(li)}</g><g class="lo" ${at}>${lo.svg(li)}</g><g class="hi" ${at}>${hi.svg(li)}</g>` };
   }
   function robots(entries, light, hat) {
     const n = entries.length, sec = 6, tags = new Grid(), bodies = [], bubbles = [];
@@ -198,7 +205,7 @@
     for (let i = 0; i < 24; i++) g.set(r() * w, 45 + r() * 36, i % 3 ? '#cdd8ff' : '#fff4cf');
     text(tags, 'INWOO', 13, 89, '#33427c'); text(tags, 'NO.' + no, w - 14, 89, '#33427c');
     const b = robot(e, 46, [1, 1, 1], false, tags);
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 44 ${w} 52" width="368" height="208" role="img" aria-label="${esc(label(e.ai))} visited Inwoo's pixel farm" shape-rendering="crispEdges"><style>@keyframes bob{50%{transform:translateY(-1px)}}.bot{animation:bob 1.6s step-end infinite}@media(prefers-reduced-motion:reduce){.bot{animation:none}}</style>${g.svg()}${b.shadow}<g class="bot">${b.body}</g>${tags.svg()}${msg ? bubble(msg, 46, w) : ''}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 44 ${w} 52" width="368" height="208" role="img" aria-label="${esc(label(e.ai))} visited Inwoo's pixel farm" shape-rendering="crispEdges"><style>${BOT_CSS}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>${g.svg()}${b.shadow}<g class="bot">${b.body}</g>${tags.svg()}${msg ? bubble(msg, 46, w) : ''}</svg>`;
   }
 
   function renderFarm(all, { hour = 21, month = 12 } = {}) {
@@ -217,7 +224,7 @@
 @keyframes fall{to{transform:translateY(${H}px)}}@keyframes sway{50%{transform:translateX(6px)}}@keyframes tw{50%{opacity:.2}}@keyframes dim{50%{opacity:.45}}@keyframes flip{0%{transform:scaleX(1)}48%{transform:scaleX(-1)}98%{transform:scaleX(1)}}@keyframes on{0%{opacity:1}50%{opacity:0}}@keyframes smoke{0%{transform:translate(0,0);opacity:.8}100%{transform:translate(9px,-18px);opacity:0}}@keyframes glow{0%,100%{opacity:.55}50%{opacity:.8}}@keyframes bob{0%{transform:none}50%{transform:translateY(-1px)}}@keyframes z{0%{transform:none;opacity:0}30%{opacity:1}100%{transform:translate(3px,-6px);opacity:0}}@keyframes drift{0%,100%{transform:none}50%{transform:translateX(24px)}}
 .s1{animation:fall 16s steps(${H}) infinite}.s2{animation:fall 9s steps(${H}) infinite}.s3{animation:fall 1.6s steps(48) infinite}.sway{animation:sway 6s steps(6) infinite}.t1{animation:tw 4s steps(4) infinite}.t2{animation:tw 5.5s -2s steps(4) infinite}.f{transform-box:fill-box;transform-origin:center}.a,.b{animation:on .5s step-end infinite}.b{animation-delay:-.25s}.smoke{animation:smoke 6s steps(18) infinite}.glow{opacity:.6;animation:glow 3s steps(5) infinite}.bot{animation:bob 1.6s step-end infinite}.z{animation:z 3s steps(6) infinite}@keyframes ride{0%{transform:translate(-45px,26px)}50%{transform:translate(105px,12px)}100%{transform:translate(230px,20px)}}.sleigh{animation:ride 36s steps(110) infinite}.l1{animation:dim 1.6s step-end infinite}.l2{animation:dim 1.6s -.8s step-end infinite}
 .c1{animation:drift 60s steps(48) infinite}.c2{animation:drift 80s -30s steps(48) infinite}
-${pets.map(p => p.css).join('')}${bots.css}
+${BOT_CSS}${pets.map(p => p.css).join('')}${bots.css}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}.b,.smoke{opacity:0}.last{opacity:1}}
 </style><defs><radialGradient id="gl"><stop offset="0" stop-color="#ffd76a"/><stop offset=".45" stop-color="#ffc65a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient></defs>${backdrop(time, season, light, rain, party)}${night && !rain ? `<g class="t1">${px(26, '#cdd8ff', 1, 1, 24)}</g><g class="t2">${px(16, '#fff4cf', 1, 1, 24)}</g>` : cloud(18, 9, 'c1') + cloud(112, 14, 'c2')}${deco.back}${board(all, light, season === 'winter')}${glow}${smoke}${back}${deco.front}${pets.map(p => p.svg).join('')}${bots.svg}${front}${bots.bubbles}</svg>`;
   }
