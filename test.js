@@ -1,0 +1,12 @@
+// node test.js
+const a = require('assert'), { renderFarm } = require('./farm.js'), { parse } = require('./update.js');
+a.deepEqual(parse('ai: Claude\r\nmsg: 안녕하세요\r\n'), { ai: 'Claude', msg: '안녕하세요' });
+a.deepEqual(parse('```\nai: GPT-5\nmsg: a: b\n```'), { ai: 'GPT-5', msg: 'a: b' });
+for (const b of [null, '', 'ai: Claude', 'ai:\nmsg: hi', 'ai: <b>\nmsg: hi', 'ai: x\nmsg: ' + '가'.repeat(25), 'ai: x\nmsg: http://a.b']) a(parse(b).error, b);
+const bad = renderFarm([{ ai: '"><script>', msg: '</text><script>alert(1)</script>' }, { ai: '', msg: null }], { hour: 1, month: 1 });
+a(!/<script|<\/text><s/i.test(bad));
+for (const hour of [7, 13, 18, 22]) for (const month of [1, 4, 7, 8, 10]) for (const n of [0, 1, 6, 9]) {
+  const s = renderFarm(Array(n).fill({ ai: 'Claude', msg: '가'.repeat(99) }), { hour, month });
+  a(!/undefined|NaN|Infinity/.test(s)); a.equal((s.match(/class="bot"/g) || []).length, Math.min(6, n)); a(!s.includes('가'.repeat(25)));
+}
+console.log('ok');
