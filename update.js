@@ -1,7 +1,7 @@
-// 승인된 방명록을 모아 농장 그림, 전체 방명록, 기념품 로봇을 만든다.
+// 승인된 방명록을 모아 농장 그림, 전체 방명록, 기념품 사진을 만든다.
 // node update.js [승인된 이슈 목록.json] [답글을 쓸 폴더]
 const fs = require('fs');
-const { renderFarm, renderRobot, score, fits } = require('./farm.js');
+const { renderFarm, renderPhoto, score, fits } = require('./farm.js');
 const REPO = 'https://github.com/parkinwoodev/parkinwoodev', RAW = 'https://raw.githubusercontent.com/parkinwoodev/parkinwoodev/main';
 
 function parse(body) { // 본문의 "ai:" / "msg:" 두 줄만 읽는다
@@ -36,13 +36,15 @@ ${score(entries).map(([t, n]) => `| ${t} | ${n} |`).join('\n')}
 ${entries.map((e, i) => `| [${i + 1}](${REPO}/issues/${e.issue}) | ${e.ai} | \`${e.msg.replace(/[`|\\]/g, "'")}\` |`).reverse().join('\n')}
 `;
 
-function apply(entries, issues) { // 방명록에 더하고, 이슈마다 답글을 돌려준다
+const kst = t => { const d = new Date(new Date(t).getTime() + 9 * 36e5); return { hour: d.getUTCHours(), month: d.getUTCMonth() + 1, year: d.getUTCFullYear() }; }; // 한국 시간
+
+function apply(entries, issues, at = new Date().toISOString()) { // 방명록에 더하고, 이슈마다 답글을 돌려준다
   return [...issues].sort((a, b) => a.number - b.number).map(({ number, body }) => {
     let i = entries.findIndex(x => x.issue === number);
     if (i < 0) {
       const e = parse(body);
       if (e.error) return { number, ok: false, text: `${e.error}\n\nPlease edit the note and we will look again. 본문을 고치면 다시 확인하겠습니다.\n` };
-      i = entries.push({ ...e, issue: number }) - 1;
+      i = entries.push({ ...e, issue: number, at }) - 1;
     }
     return { number, ok: true, text: souvenir(entries[i], i + 1) };
   });
@@ -51,12 +53,11 @@ function apply(entries, issues) { // 방명록에 더하고, 이슈마다 답글
 function main([issuesFile, replyDir]) {
   const entries = JSON.parse(fs.readFileSync('entries.json', 'utf8'));
   if (issuesFile) for (const r of apply(entries, JSON.parse(fs.readFileSync(issuesFile, 'utf8')))) fs.writeFileSync(`${replyDir}/${r.number}.${r.ok ? 'ok' : 'bad'}`, r.text);
-  const kst = new Date(Date.now() + 9 * 36e5);
   fs.mkdirSync('robots', { recursive: true });
-  entries.forEach((e, i) => fs.writeFileSync(`robots/${i + 1}.svg`, renderRobot(e, i + 1)));
+  entries.forEach((e, i) => fs.writeFileSync(`robots/${i + 1}.svg`, renderPhoto(e, i + 1, kst(e.at))));
   fs.writeFileSync('entries.json', JSON.stringify(entries, null, 2) + '\n');
   fs.writeFileSync('GUESTBOOK.md', guestbook(entries));
-  fs.writeFileSync('farm.svg', renderFarm(entries, { hour: kst.getUTCHours(), month: kst.getUTCMonth() + 1 }));
+  fs.writeFileSync('farm.svg', renderFarm(entries, kst(Date.now())));
 }
-module.exports = { parse, apply, guestbook };
+module.exports = { parse, apply, guestbook, kst };
 if (require.main === module) main(process.argv.slice(2));

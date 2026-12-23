@@ -198,16 +198,6 @@
     return g.svg(light) + ink.svg(light.map(v => Math.max(v, .85)));
   }
 
-  // 방문 기념품: 로봇 한 대만 담은 작은 카드
-  function renderRobot(e, no) {
-    const w = 92, r = rng(no * 97 + 11), g = new Grid(), tags = new Grid(), msg = fit(e.msg);
-    for (let y = 44; y < H; y++) for (let x = 0; x < w; x++) g.set(x, y, y < 84 ? ['#121a45', '#182356', '#213069', '#2d3f7e'][Math.min(3, (y - 44) / 10 | 0)] : y < 86 ? '#ffffff' : '#c6d5f9');
-    for (let i = 0; i < 24; i++) g.set(r() * w, 45 + r() * 36, i % 3 ? '#cdd8ff' : '#fff4cf');
-    text(tags, 'INWOO', 13, 89, '#33427c'); text(tags, 'NO.' + no, w - 14, 89, '#33427c');
-    const b = robot(e, 46, [1, 1, 1], false, tags);
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 44 ${w} 52" width="368" height="208" role="img" aria-label="${esc(label(e.ai))} visited Inwoo's pixel farm" shape-rendering="crispEdges"><style>${BOT_CSS}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>${g.svg()}${b.shadow}<g class="bot">${b.body}</g>${tags.svg()}${msg ? bubble(msg, 46, w) : ''}</svg>`;
-  }
-
   function renderFarm(all, { hour = 21, month = 12 } = {}) {
     const time = timeOf(hour), season = seasonOf(month), rain = month === 7, party = month === 12, night = time === 'night', light = lightOf(time, season).map(v => rain && !night ? v * .86 : v);
     const r = rng(42), px = (n, c, w, h, max) => { let d = ''; for (let i = 0; i < n; i++) d += `M${r() * W | 0} ${r() * max | 0}h${w}v${h}h-${w}z`; return `<path fill="${c}" d="${d}"/>`; };
@@ -228,7 +218,18 @@ ${BOT_CSS}${pets.map(p => p.css).join('')}${bots.css}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}.b,.smoke{opacity:0}.last{opacity:1}}
 </style><defs><radialGradient id="gl"><stop offset="0" stop-color="#ffd76a"/><stop offset=".45" stop-color="#ffc65a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient></defs>${backdrop(time, season, light, rain, party)}${night && !rain ? `<g class="t1">${px(26, '#cdd8ff', 1, 1, 24)}</g><g class="t2">${px(16, '#fff4cf', 1, 1, 24)}</g>` : cloud(18, 9, 'c1') + cloud(112, 14, 'c2')}${deco.back}${board(all, light, season === 'winter')}${glow}${smoke}${back}${deco.front}${pets.map(p => p.svg).join('')}${bots.svg}${front}${bots.bubbles}</svg>`;
   }
+  // 방문 기념품: 농장 그림을 그대로 잘라 쓰고 로봇만 세운 기념사진
+  function renderPhoto(e, no, { hour = 14, month = 12, year = 2026 } = {}) {
+    const w = 108, h = 101, season = seasonOf(month), light = lightOf(timeOf(hour), season), tags = new Grid(), skip = new Grid(), msg = fit(e.msg), lines = wrap(msg);
+    const b = robot(e, 91, light, month === 12, skip), name = label(e.ai), short = Math.min(name.length, 8) * 4 - 1, foot = 'NO.' + no;
+    tags.rect(5, 81, short + 4, 7, '#1b2145'); text(tags, name, 7 + short / 2, 82, '#ffffff');
+    const right = (t, x) => text(tags, t, x - (t.length * 4 - 1) / 2, 82, '#8a7f86');
+    right(foot, w - 5); right(`${year}.${String(month).padStart(2, '0')}`, w - 5 - foot.length * 4 - 2);
+    const farm = renderFarm([], { hour, month }).replace(/^<svg [^>]*>/, '<svg x="4" y="4" width="100" height="66" viewBox="54 25 100 66">').replace(/<\/svg>$/, `<g transform="translate(0 2)">${b.shadow}<g class="bot">${b.body}</g></g></svg>`);
+    const note = lines.map((l, i) => `<text x="${w / 2}" y="${(lines.length > 1 ? 78 : 82) + i * 8}" text-anchor="middle" font-size="6.4" font-weight="600" fill="#1b2145" font-family="-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">${esc(l)}</text>`).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * 3}" height="${h * 3}" role="img" aria-label="${esc(name)} visited Inwoo's pixel farm" shape-rendering="crispEdges"><path fill="#d9cdb8" d="M1 0h${w - 2}v1h1v${h - 2}h-1v1h-${w - 2}v-1h-1v-${h - 2}h1z"/><path fill="#fff9ec" d="M1 1h${w - 2}v${h - 3}h-${w - 2}z"/>${farm}${note}<g transform="translate(0 10)">${tags.svg()}</g></svg>`;
+  }
   root.renderFarm = renderFarm;
   const fits = s => units(s) <= 120;
-  if (typeof module !== 'undefined') module.exports = { renderFarm, renderRobot, score, fits };
+  if (typeof module !== 'undefined') module.exports = { renderFarm, renderPhoto, score, fits };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
