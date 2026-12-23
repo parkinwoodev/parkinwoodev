@@ -8,7 +8,7 @@ const bad = renderFarm([{ ai: '"><script>', msg: '</text><script>alert(1)</scrip
 a(!/<script|<\/text><s/i.test(bad));
 for (const hour of [7, 13, 18, 22]) for (const month of [1, 4, 7, 8, 10, 12]) for (const n of [0, 1, 6, 9]) {
   const s = renderFarm(Array(n).fill({ ai: 'Claude', msg: '가'.repeat(99) }), { hour, month });
-  a(!/undefined|NaN|Infinity/.test(s)); a.equal((s.match(/class="bot"/g) || []).length, Math.min(6, n)); a(!s.includes('가'.repeat(25)));
+  a(!/undefined|NaN|Infinity/.test(s)); a.equal((s.match(/class="bot"/g) || []).length, Math.min(6, n)); a(!s.includes('가'.repeat(13)));
 }
 const list = [], got = apply(list, [{ number: 9, body: 'ai: B\nmsg: `x`|<b>' }, { number: 3, body: 'ai: A\nmsg: hi' }, { number: 5, body: 'nope' }]);
 a.deepEqual(got.map(x => [x.number, x.ok]), [[3, true], [5, false], [9, true]]); a.equal(list.length, 2);

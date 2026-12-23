@@ -36,6 +36,10 @@
     ['...........','...MMMMM...','..MMMMMMM..','.dMLLLLLMd.','.dMeLLLeMd.','.dMLeeeLMd.','..MMMMMMM..','...MMMMM...','..dMMYMMd..','.d.MMMMM.d.','...MMMMM...','....d.d....','...dd.dd...'],
   ];
   const AI = { CLAUDE: '#d97757', GEMINI: '#5b8def', GPT: '#3fae8c' }, OTHER = ['#b07cd8', '#d8b24a', '#8a97b8', '#e07a9a'];
+  // 이름이 달라도 같은 집안이면 한 팀으로 센다 (Claude Opus, ChatGPT ...)
+  const label = ai => clean(ai, 20).toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'AI';
+  const team = ai => { const n = label(ai); return /CLAUDE/.test(n) ? 'CLAUDE' : /GEMINI/.test(n) ? 'GEMINI' : /GPT|CODEX|OPENAI/.test(n) ? 'GPT' : n; };
+  const colorOf = t => AI[t] || OTHER[hash(t) % OTHER.length];
   const hash = n => [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   // 3x5 글꼴: 글자마다 15비트(윗줄부터)
   const FONT = { A:'010101111101101',B:'110101110101110',C:'011100100100011',D:'110101101101110',E:'111100110100111',F:'111100110100100',G:'011100101101011',H:'101101111101101',I:'111010010010111',J:'001001001101010',K:'101101110101101',L:'100100100100111',M:'101111111101101',N:'101111111111101',O:'010101101101010',P:'110101110100100',Q:'010101101110011',R:'110101110101101',S:'011100010001110',T:'111010010010010',U:'101101101101111',V:'101101101101010',W:'101101111111101',X:'101101010101101',Y:'101101010010010',Z:'111001010100111',0:'111101101101111',1:'010110010010111',2:'110001010100111',3:'110001010001110',4:'101101111001001',5:'111100110001110',6:'011100111101111',7:'111001010010010',8:'111101111101111',9:'111101111001110','-':'000000111000000','.':'000000000000010' };
@@ -145,22 +149,32 @@
       front: `${dark ? `<circle class="glow" cx="${X}" cy="52" r="26" fill="url(#gl)" opacity=".5"/>` : ''}${g.svg(light.map(v => Math.max(v, .85)))}${star}<g class="l1">${on[0].svg()}</g><g class="l2">${on[1].svg()}</g>` };
   }
 
+  const wrap = m => { // 가운데에서 가장 가까운 띄어쓰기에서 접는다
+    const c = [...m]; if (units(m) <= 60) return [m];
+    const cost = i => Math.abs(units(c.slice(0, i).join('')) - units(c.slice(i).join('')));
+    const cuts = c.map((ch, i) => ch === ' ' ? i : -1).filter(i => i > 0), best = a => a.reduce((p, q) => cost(q) < cost(p) ? q : p);
+    const i = cuts.length && cost(best(cuts)) < 50 ? best(cuts) : best(c.map((_, i) => i));
+    return [c.slice(0, i).join('').trim(), c.slice(i).join('').trim()];
+  };
+  function bubble(msg, cx, maxW) { // 꼬리 끝이 y=73 (로봇 머리 위)
+    const lines = wrap(msg), h = lines.length * 7 + 4, y = 70 - h, bw = Math.ceil(Math.max(...lines.map(width))) + 6, bx = Math.max(2, Math.min(maxW - 2 - bw, cx - (bw >> 1)));
+    return `<path fill="#1b2145" d="M${bx + 1} ${y}h${bw - 2}v1h1v${h - 1}h-1v1h-${bw - 2}v-1h-1v-${h - 1}h1z"/><path fill="#fff" d="M${bx + 1} ${y + 1}h${bw - 2}v${h - 1}h-${bw - 2}z"/><path fill="#1b2145" d="M${cx - 2} 70h5v1h-1v1h-1v1h-1v-1h-1v-1h-1z"/><path fill="#fff" d="M${cx - 1} 69h3v2h-1v1h-1v-1h-1z"/>`
+      + lines.map((l, i) => `<text x="${bx + bw / 2}" y="${(y + 7.6 + i * 7).toFixed(1)}" text-anchor="middle" font-size="6" font-weight="600" fill="#1b2145" font-family="-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">${esc(l)}</text>`).join('');
+  }
+  function robot(e, cx, light, hat, tags) {
+    const t = team(e.ai), k = Object.keys(AI).indexOf(t), kind = (k < 0 ? hash(t) : k) % 3, head = kind === 2 ? 1 : 2, col = colorOf(t), g = new Grid(), eyes = new Grid();
+    const pal = { M: col, d: tint(col, [.62, .62, .68]), L: '#1b2145', Y: C.Y };
+    ROBOT[kind].forEach((l, j) => [...l].forEach((c, i) => { if (pal[c] && !(hat && j < head)) g.set(cx - 5 + i, 74 + j, pal[c]); if (c === 'e') eyes.set(cx - 5 + i, 74 + j, '#8ff3ff'); }));
+    if (hat) g.sprite(HAT, cx - 4, 74 + head - 2);
+    const name = label(e.ai), w = Math.max(7, Math.min(34, name.length * 4 + 1)); tags.rect(cx - (w >> 1), 88, w, 7, '#1b2145'); text(tags, name, cx + (w % 2 ? 0 : -.5), 89, '#ffffff');
+    return { shadow: `<path fill="#1b2145" opacity=".22" d="M${cx - 5} 87h11v1h-11z"/>`, body: g.svg(light.map(v => Math.max(v, .8))) + eyes.svg() };
+  }
   function robots(entries, light, hat) {
-    const n = entries.length, sec = 6, tags = new Grid();
-    const bodies = [], bubbles = [];
+    const n = entries.length, sec = 6, tags = new Grid(), bodies = [], bubbles = [];
     entries.forEach((e, i) => {
-      const name = clean(e.ai, 20).toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'AI', key = Object.keys(AI).find(k => name.startsWith(k)), h = hash(name);
-      const cx = 18 + i * 35, col = key ? AI[key] : OTHER[h % OTHER.length], g = new Grid(), eyes = new Grid();
-      const pal = { M: col, d: tint(col, [.62, .62, .68]), L: '#1b2145', Y: C.Y };
-      const kind = (key ? Object.keys(AI).indexOf(key) : h) % 3, head = kind === 2 ? 1 : 2;
-      ROBOT[kind].forEach((l, j) => [...l].forEach((c, k) => { if (pal[c] && !(hat && j < head)) g.set(cx - 5 + k, 74 + j, pal[c]); if (c === 'e') { eyes.set(cx - 5 + k, 74 + j, '#8ff3ff'); } }));
-      if (hat) g.sprite(HAT, cx - 4, 74 + head - 2);
-      const sh = `<path fill="#1b2145" opacity=".22" d="M${cx - 5} 87h11v1h-11z"/>`;
-      bodies.push(`${sh}<g class="bot" style="animation-delay:-${i * .7}s">${g.svg(light.map(v => Math.max(v, .8)))}${eyes.svg()}</g>`);
-      const w = Math.max(7, Math.min(34, name.length * 4 + 1)); tags.rect(cx - (w >> 1), 88, w, 7, '#1b2145'); text(tags, name, cx + (w % 2 ? 0 : -.5), 89, '#ffffff');
-      const msg = fit(e.msg); if (!msg) return;
-      const bw = Math.ceil(width(msg)) + 6, bx = Math.max(2, Math.min(W - 2 - bw, cx - (bw >> 1)));
-      bubbles.push(`<g class="say${i === n - 1 ? ' last' : ''}" style="animation-delay:${(i - n + 1 + n) % n * sec}s"><path fill="#1b2145" d="M${bx + 1} 58h${bw - 2}v1h1v11h-1v1h-${bw - 2}v-1h-1v-11h1z"/><path fill="#fff" d="M${bx + 1} 59h${bw - 2}v11h-${bw - 2}z"/><path fill="#1b2145" d="M${cx - 2} 70h5v1h-1v1h-1v1h-1v-1h-1v-1h-1z"/><path fill="#fff" d="M${cx - 1} 69h3v2h-1v1h-1v-1h-1z"/><text x="${bx + bw / 2}" y="66.8" text-anchor="middle" font-size="6" font-weight="600" fill="#1b2145" font-family="-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">${esc(msg)}</text></g>`);
+      const cx = 18 + i * 35, b = robot(e, cx, light, hat, tags), msg = fit(e.msg);
+      bodies.push(`${b.shadow}<g class="bot" style="animation-delay:-${i * .7}s">${b.body}</g>`);
+      if (msg) bubbles.push(`<g class="say${i === n - 1 ? ' last' : ''}" style="animation-delay:${(i + 1) % n * sec}s">${bubble(msg, cx, W)}</g>`);
     });
     const css = `@keyframes say{0%{opacity:0}1%,${(65 / n - 1).toFixed(1)}%{opacity:1}${(65 / n).toFixed(1)}%,100%{opacity:0}}.say{opacity:0;animation:say ${n * sec}s infinite}`;
     return { css: n ? css : '', svg: bodies.join('') + tags.svg(), bubbles: bubbles.join('') };
