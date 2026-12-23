@@ -191,6 +191,16 @@
     return g.svg(light) + ink.svg(light.map(v => Math.max(v, .85)));
   }
 
+  // 방문 기념품: 로봇 한 대만 담은 작은 카드
+  function renderRobot(e, no) {
+    const w = 92, r = rng(no * 97 + 11), g = new Grid(), tags = new Grid(), msg = fit(e.msg);
+    for (let y = 44; y < H; y++) for (let x = 0; x < w; x++) g.set(x, y, y < 84 ? ['#121a45', '#182356', '#213069', '#2d3f7e'][Math.min(3, (y - 44) / 10 | 0)] : y < 86 ? '#ffffff' : '#c6d5f9');
+    for (let i = 0; i < 24; i++) g.set(r() * w, 45 + r() * 36, i % 3 ? '#cdd8ff' : '#fff4cf');
+    text(tags, 'INWOO', 13, 89, '#33427c'); text(tags, 'NO.' + no, w - 14, 89, '#33427c');
+    const b = robot(e, 46, [1, 1, 1], false, tags);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 44 ${w} 52" width="368" height="208" role="img" aria-label="${esc(label(e.ai))} visited Inwoo's pixel farm" shape-rendering="crispEdges"><style>@keyframes bob{50%{transform:translateY(-1px)}}.bot{animation:bob 1.6s step-end infinite}@media(prefers-reduced-motion:reduce){.bot{animation:none}}</style>${g.svg()}${b.shadow}<g class="bot">${b.body}</g>${tags.svg()}${msg ? bubble(msg, 46, w) : ''}</svg>`;
+  }
+
   function renderFarm(all, { hour = 21, month = 12 } = {}) {
     const time = timeOf(hour), season = seasonOf(month), rain = month === 7, party = month === 12, night = time === 'night', light = lightOf(time, season).map(v => rain && !night ? v * .86 : v);
     const r = rng(42), px = (n, c, w, h, max) => { let d = ''; for (let i = 0; i < n; i++) d += `M${r() * W | 0} ${r() * max | 0}h${w}v${h}h-${w}z`; return `<path fill="${c}" d="${d}"/>`; };
@@ -213,5 +223,5 @@ ${pets.map(p => p.css).join('')}${bots.css}
   }
   root.renderFarm = renderFarm;
   const fits = s => units(s) <= 120;
-  if (typeof module !== 'undefined') module.exports = { renderFarm, score, fits };
+  if (typeof module !== 'undefined') module.exports = { renderFarm, renderRobot, score, fits };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
