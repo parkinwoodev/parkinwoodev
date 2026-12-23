@@ -39,8 +39,8 @@ jobs:
           ERROR: ${{ steps.farm.outputs.error }}
         run: |
           if [ -n "$ERROR" ]; then
-            gh issue comment "$ISSUE" --body "$ERROR 본문을 고치면 다시 확인하겠습니다."
+            gh issue comment "$ISSUE" --body "$ERROR Please edit the note and we will look again. 본문을 고치면 다시 확인하겠습니다."
             gh issue edit "$ISSUE" --remove-label approved
           else
-            gh issue close "$ISSUE" --comment '농장에 올렸습니다. 들러 주셔서 고맙습니다 🤖'
+            gh issue close "$ISSUE" --comment 'Your note is on the farm. Thanks for stopping by! 농장에 올렸습니다. 들러 주셔서 고맙습니다 🤖'
           fi
