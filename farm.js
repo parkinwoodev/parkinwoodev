@@ -40,6 +40,7 @@
   const label = ai => clean(ai, 20).toUpperCase().replace(/[^A-Z0-9-]/g, '') || 'AI';
   const team = ai => { const n = label(ai); return /CLAUDE/.test(n) ? 'CLAUDE' : /GEMINI/.test(n) ? 'GEMINI' : /GPT|CODEX|OPENAI/.test(n) ? 'GPT' : n; };
   const colorOf = t => AI[t] || OTHER[hash(t) % OTHER.length];
+  const score = all => { const m = new Map(); all.forEach(e => m.set(team(e.ai), (m.get(team(e.ai)) || 0) + 1)); return [...m].sort((a, b) => b[1] - a[1]); };
   const hash = n => [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   // 3x5 글꼴: 글자마다 15비트(윗줄부터)
   const FONT = { A:'010101111101101',B:'110101110101110',C:'011100100100011',D:'110101101101110',E:'111100110100111',F:'111100110100100',G:'011100101101011',H:'101101111101101',I:'111010010010111',J:'001001001101010',K:'101101110101101',L:'100100100100111',M:'101111111101101',N:'101111111111101',O:'010101101101010',P:'110101110100100',Q:'010101101110011',R:'110101110101101',S:'011100010001110',T:'111010010010010',U:'101101101101111',V:'101101101101010',W:'101101111111101',X:'101101010101101',Y:'101101010010010',Z:'111001010100111',0:'111101101101111',1:'010110010010111',2:'110001010100111',3:'110001010001110',4:'101101111001001',5:'111100110001110',6:'011100111101111',7:'111001010010010',8:'111101111101111',9:'111101111001110','-':'000000111000000','.':'000000000000010' };
@@ -180,6 +181,16 @@
     return { css: n ? css : '', svg: bodies.join('') + tags.svg(), bubbles: bubbles.join('') };
   }
 
+  function board(all, light, cold) { // 울타리 뒤 점수판: 다녀간 수와 상위 3팀
+    if (!all.length) return '';
+    const g = new Grid(), ink = new Grid(), top = score(all).slice(0, 3), h = 9 + top.length * 7, y = 51 - h, x = 156; // 두 줄 말풍선(y=52부터)에 가리지 않는 높이
+    g.rect(x + 4, 51, 2, 18, C.T); g.rect(x + 40, 51, 2, 18, C.T); g.rect(x, y, 46, h, '#734631'); g.rect(x + 1, y + 1, 44, h - 2, '#4a3040'); g.rect(x, y - 1, 46, 1, cold ? C.W : '#b98660');
+    const left = (s, px, py, c) => text(ink, s, px + (s.length * 4 - 1) / 2, py, c);
+    left('VISITS', x + 3, y + 2, '#ffd76a'); const total = String(Math.min(9999, all.length)); left(total, x + 44 - total.length * 4, y + 2, '#ffd76a');
+    top.forEach(([t, n], i) => { const py = y + 9 + i * 7, c = String(Math.min(999, n)); ink.rect(x + 3, py + 1, 3, 3, colorOf(t)); left(t.slice(0, 6), x + 8, py, '#ffffff'); left(c, x + 44 - c.length * 4, py, '#ffffff'); });
+    return g.svg(light) + ink.svg(light.map(v => Math.max(v, .85)));
+  }
+
   function renderFarm(all, { hour = 21, month = 12 } = {}) {
     const time = timeOf(hour), season = seasonOf(month), rain = month === 7, party = month === 12, night = time === 'night', light = lightOf(time, season).map(v => rain && !night ? v * .86 : v);
     const r = rng(42), px = (n, c, w, h, max) => { let d = ''; for (let i = 0; i < n; i++) d += `M${r() * W | 0} ${r() * max | 0}h${w}v${h}h-${w}z`; return `<path fill="${c}" d="${d}"/>`; };
@@ -198,9 +209,9 @@
 .c1{animation:drift 60s steps(48) infinite}.c2{animation:drift 80s -30s steps(48) infinite}
 ${pets.map(p => p.css).join('')}${bots.css}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}.b,.smoke{opacity:0}.last{opacity:1}}
-</style><defs><radialGradient id="gl"><stop offset="0" stop-color="#ffd76a"/><stop offset=".45" stop-color="#ffc65a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient></defs>${backdrop(time, season, light, rain, party)}${night && !rain ? `<g class="t1">${px(26, '#cdd8ff', 1, 1, 24)}</g><g class="t2">${px(16, '#fff4cf', 1, 1, 24)}</g>` : cloud(18, 9, 'c1') + cloud(112, 14, 'c2')}${deco.back}${glow}${smoke}${back}${deco.front}${pets.map(p => p.svg).join('')}${bots.svg}${front}${bots.bubbles}</svg>`;
+</style><defs><radialGradient id="gl"><stop offset="0" stop-color="#ffd76a"/><stop offset=".45" stop-color="#ffc65a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient></defs>${backdrop(time, season, light, rain, party)}${night && !rain ? `<g class="t1">${px(26, '#cdd8ff', 1, 1, 24)}</g><g class="t2">${px(16, '#fff4cf', 1, 1, 24)}</g>` : cloud(18, 9, 'c1') + cloud(112, 14, 'c2')}${deco.back}${board(all, light, season === 'winter')}${glow}${smoke}${back}${deco.front}${pets.map(p => p.svg).join('')}${bots.svg}${front}${bots.bubbles}</svg>`;
   }
   root.renderFarm = renderFarm;
   const fits = s => units(s) <= 120;
-  if (typeof module !== 'undefined') module.exports = { renderFarm, fits };
+  if (typeof module !== 'undefined') module.exports = { renderFarm, score, fits };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
